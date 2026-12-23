@@ -1,0 +1,2 @@
+05b2a743eddc4e96d286d05f6947a80deb3420800d207d49702dee8adf4b1080  Kikki.PDF_0.36.0_x64-setup.exe
+babf518005baaf3cb5722612aa93561dc5fef266d5fba4b9ede43054f0894774  Kikki.PDF_0.36.0_x64-setup.zip

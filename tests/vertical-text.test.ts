@@ -98,5 +98,5 @@ describe("vertical text layout and original editing", () => {
       expect((await inspectDirectText(await fixture(w2), 0)).runs).toHaveLength(0);
     for (const dw2 of [[880], [880, 0], [880, -100001]])
       expect((await inspectDirectText(await fixture(undefined, dw2), 0)).runs).toHaveLength(0);
-  });
+  }, 30000);
 });

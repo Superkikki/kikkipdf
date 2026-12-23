@@ -158,3 +158,6 @@ artifacts/windows/*
 !artifacts/windows/SHA256SUMS-0.35.3.txt
 
 dist-pwa/
+!artifacts/windows/Kikki.PDF_0.36.0_x64-setup.exe
+!artifacts/windows/Kikki.PDF_0.36.0_x64-setup.zip
+!artifacts/windows/SHA256SUMS-0.36.0.txt
