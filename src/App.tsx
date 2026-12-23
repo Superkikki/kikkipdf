@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import type { Panel, PanelRequest } from "./components/operations";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   FileText,
   FolderOpen,
@@ -22,18 +23,20 @@ import { Sidebar } from "./components/Sidebar";
 import { Properties } from "./components/Properties";
 import { Viewer } from "./viewer/Viewer";
 import { useDocumentSearch } from "./viewer/useDocumentSearch";
-import { ProcessingPanel } from "./optimization/ProcessingPanel";
-import { BatesEditor } from "./pages/BatesEditor";
-import { PageOrderEditor } from "./pages/PageOrderEditor";
-import { PageLabelEditor } from "./pages/PageLabelEditor";
 import { PageLabelNavigation } from "./pages/PageLabelNavigation";
 import { Dialog } from "./components/Dialog";
-import { ComparisonPanel } from "./compare/ComparisonPanel";
-import { FormPanel } from "./forms/FormPanel";
-import { LinkPanel } from "./links/LinkPanel";
-import { Signature } from "./components/Signature";
 import { APP_NAME, APP_VERSION } from "./config";
 import { isTauri } from "./platform/files";
+
+const ProcessingPanel = lazy(() => import("./optimization/ProcessingPanel").then(m => ({ default: m.ProcessingPanel })));
+const BatesEditor = lazy(() => import("./pages/BatesEditor").then(m => ({ default: m.BatesEditor })));
+const PageOrderEditor = lazy(() => import("./pages/PageOrderEditor").then(m => ({ default: m.PageOrderEditor })));
+const PageLabelEditor = lazy(() => import("./pages/PageLabelEditor").then(m => ({ default: m.PageLabelEditor })));
+const ComparisonPanel = lazy(() => import("./compare/ComparisonPanel").then(m => ({ default: m.ComparisonPanel })));
+const FormPanel = lazy(() => import("./forms/FormPanel").then(m => ({ default: m.FormPanel })));
+const LinkPanel = lazy(() => import("./links/LinkPanel").then(m => ({ default: m.LinkPanel })));
+const Signature = lazy(() => import("./components/Signature").then(m => ({ default: m.Signature })));
+
 export function App() {
   const w = useWorkspace();
   const doc = w.document;
@@ -45,7 +48,11 @@ export function App() {
     if (w.selected) setShowProperties(true);
   }, [w.selected]);
   const [renderedScale, setRenderedScale] = useState(1);
-  const [searchRequest, setSearchRequest] = useState(0);
+  const [panelRequest, setPanelRequest] = useState<PanelRequest>({ tab: "pages", serial: 0 });
+  const openPanel = useCallback((tab: Panel) => {
+    setShowSidebar(true);
+    setPanelRequest(previous => ({ tab, serial: previous.serial + 1 }));
+  }, []);
   const { active, setActive, setSelected } = w;
   const onActive = useCallback(
     (id: string) => {
@@ -58,21 +65,29 @@ export function App() {
     [active, setActive, setSelected],
   );
   useEffect(() => {
-    function search(e: KeyboardEvent) {
+    function searchShortcut(e: KeyboardEvent) {
       if (
         !doc || w.busy || e.defaultPrevented || e.altKey ||
-        !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "f" ||
+        e.isComposing || e.keyCode === 229 ||
         document.querySelector("dialog[open]")
       ) {
         return;
       }
-      e.preventDefault();
-      setShowSidebar(true);
-      setSearchRequest((request) => request + 1);
+      if (e.key === "F3" && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        if (!search.query.trim() || search.error || (!search.busy && !search.hits.length)) {
+          openPanel("search");
+        } else {
+          search.navigate(e.shiftKey ? -1 : 1);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        openPanel("search");
+      }
     }
-    window.addEventListener("keydown", search);
-    return () => window.removeEventListener("keydown", search);
-  }, [doc, w.busy]);
+    window.addEventListener("keydown", searchShortcut);
+    return () => window.removeEventListener("keydown", searchShortcut);
+  }, [doc, w.busy, openPanel, search]);
   return (
     <div
       className="app"
@@ -99,7 +114,8 @@ export function App() {
         action={w.action}
         tool={w.tool}
         setTool={w.setTool}
-        hasDocument={!!doc}
+        busy={!!w.busy}
+        navigation={{ model: doc, jump: w.jumpBookmark, openPanel, zoom: w.setZoom, setQuery: search.setQuery }}
         canUndo={w.canUndo}
         canRedo={w.canRedo}
         theme={w.theme}
@@ -149,7 +165,7 @@ export function App() {
               pageAction={w.pageAction}
               search={search}
               key={`sidebar:${doc.id}`}
-              searchRequest={searchRequest}
+              panelRequest={panelRequest}
               hidden={!showSidebar}
               onClose={() => setShowSidebar(false)}
               model={doc}
@@ -218,14 +234,14 @@ export function App() {
                 新規作成
               </button>
             </div>
-            <div className="drop-zone">
+            <button className="drop-zone" aria-label="PDFファイルを選択" onClick={() => w.action("open")}>
               <div className="drop-icon">
                 <FileText size={32} />
               </div>
-              <strong>ここにPDFをドロップ</strong>
-              <span>複数のファイルをまとめて開けます</span>
+              <strong>PDFをドロップ、またはクリックして選択</strong>
+              <span>複数ファイルはドロップでまとめて開けます</span>
               <kbd>Ctrl + O</kbd>
-            </div>
+            </button>
             <div className="welcome-bottom">
               <div>
                 <ShieldCheck size={20} />
@@ -318,6 +334,7 @@ export function App() {
         </div>
       )}
       {w.dialog}
+      <Suspense fallback={<div className="busy-overlay" role="status" aria-label="読み込み中"><div className="spinner" /></div>}>
       {(w.modal === "optimize" || w.modal === "batchPdf") && (
         <Dialog title={w.modal === "batchPdf" ? "複数PDFを一括処理" : "PDF圧縮・最適化"} onClose={() => w.setModal(null)}>
           <ProcessingPanel key={`${w.modal}:${doc?.id ?? "none"}`} model={doc ?? undefined} batch={w.modal === "batchPdf"} />
@@ -371,6 +388,7 @@ export function App() {
           }}
         />
       )}
+      </Suspense>
     </div>
   );
 }

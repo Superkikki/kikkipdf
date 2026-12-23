@@ -1,3 +1,5 @@
+import { repliesSchema } from "../annotations/replies";
+import { calculateForms } from "../forms/calculations";
 import { validateDefaultValue } from "../forms/values";
 import { z } from "zod";
 import {
@@ -87,6 +89,7 @@ const object = z.object({
   textOutlineOnly: z.boolean().optional(),
   text: text.optional(),
   author: z.string().max(10000).optional(),
+  replies: repliesSchema.optional(),
   reviewStatus: reviewStatus.optional(),
   fontSize: number.positive().max(10000),
   font: z.enum(["sans", "serif", "mono", "japanese", "custom"]),
@@ -234,6 +237,7 @@ const schema = z.object({
               z.object({
                 text: text.optional(),
                 author: z.string().max(10000).optional(),
+                replies: repliesSchema.optional(),
                 reviewStatus: reviewStatus.optional(),
                 deleted: z.boolean().optional(),
                 link: linkTarget.optional(),
@@ -269,6 +273,11 @@ const schema = z.object({
           kind: z.enum(["text", "checkbox", "radio", "dropdown", "list"]),
           value,
           defaultValue: value.optional(),
+          calculation: z.object({
+            operation: z.enum(["sum", "product", "average", "min", "max"]),
+            sources: z.array(id).min(1).max(100),
+            decimals: z.number().int().min(0).max(10),
+          }).optional(),
           choiceOptions: importedFormEditSchema.shape.choiceOptions,
           options: z.array(text).max(10000),
           fontSize: number.positive().max(1000),
@@ -297,6 +306,7 @@ const hash = async (bytes: Uint8Array) =>
 
 /** Self-contained editable document, with no native paths or passwords. Runs in the export Worker. */
 export async function saveProject(model: DocumentModel): Promise<Uint8Array> {
+  model = calculateForms(model).model;
   await checkImportedFormSettings(model);
   checkFontBudget(model.fonts ?? {});
   for (const page of model.pages) { directReferences(page); directImageEdits(page); }
@@ -511,7 +521,7 @@ export async function openProject(bytes: Uint8Array): Promise<DocumentModel> {
       throw Error("フォームの配置ページがありません");
     await checkImportedFormSettings(model);
     // Native paths from the archive are intentionally not part of the schema.
-    return model;
+    return calculateForms(model).model;
   } catch (error) {
     throw Error(
       error instanceof z.ZodError

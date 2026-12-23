@@ -58,7 +58,7 @@ export function SearchPanel({ search, focusRequest = 0 }: {
       finally { setSaving(false); }
     })()}>{saving ? "CSVを保存中…" : "検索結果をCSV保存"}</button>
     {saveError && <p role="alert">{saveError}</p>}
-    <p className="hint">Enterで次の結果 · Shift+Enterで前の結果</p>
+    <p className="hint">Enter / F3で次の結果 · Shift併用で前の結果</p>
     {!busy && !search.error && query.trim() && !hits.length && <p className="empty-panel">一致するテキストがありません。</p>}
     {search.error && <p className="warning">{search.error}</p>}
     {search.limited && <p className="hint">先頭{SEARCH_RESULT_LIMIT}件を表示しています。検索語を絞り込んでください。</p>}

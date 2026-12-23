@@ -1,3 +1,4 @@
+import { repliesSchema } from "./replies";
 import { z } from "zod";
 import { change, editPage } from "../commands/document";
 import type { ImportedMarkup } from "../state/model";
@@ -13,6 +14,7 @@ export const importedMarkupSchema: z.ZodType<ImportedMarkup> = z.object({
   height: z.number().finite().positive().max(100000),
   name: z.string().max(10000).optional(),
   text: z.string().max(1_000_000), author: z.string().max(10000),
+  replies: repliesSchema.optional(),
   reviewStatus: z.enum(["None", "Accepted", "Rejected", "Cancelled", "Completed"]),
   color: z.string().regex(/^#[\da-f]{6}$/i).nullable(),
   opacity: z.number().finite().min(0).max(1),

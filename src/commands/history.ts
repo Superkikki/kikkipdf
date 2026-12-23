@@ -1,3 +1,4 @@
+import { calculateForms } from "../forms/calculations";
 import type { DocumentModel } from "../state/model";
 export interface Command {
   label: string;
@@ -14,7 +15,7 @@ export class History {
   private saved = 0;
   current: Revision;
   constructor(document: DocumentModel) {
-    this.current = { document, token: 0 };
+    this.current = { document: calculateForms(document).model, token: 0 };
   }
   get dirty() {
     return this.current.token !== this.saved;
@@ -26,7 +27,7 @@ export class History {
     return this.future.length > 0;
   }
   execute(command: Command) {
-    const next = command.apply(this.current.document);
+    const next = calculateForms(command.apply(this.current.document)).model;
     if (next === this.current.document) return;
     this.past.push(this.current);
     if (this.past.length > 80) this.past.shift();

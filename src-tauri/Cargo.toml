@@ -25,3 +25,9 @@ zeroize = "1"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.38"
 windows-core = "0.61"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

@@ -104,6 +104,15 @@ export function useDocumentIO(options: DocumentIOOptions) {
       );
       return false;
     }
+    const hasReplies = snapshot.document.pages.some(page =>
+      page.objects.some(item => item.replies?.length) ||
+      page.importedMarkups?.some(item => item.replies?.length) ||
+      Object.values(page.annotationEdits ?? {}).some(edit => !edit.deleted && edit.replies?.length));
+    if (hasReplies && !await ask({
+      title: "返信はPDFに保存されません",
+      message: "返信を残すには「ファイル」から編集プロジェクト（.kpdf）も保存してください。",
+      confirm: "PDFを保存",
+    })) return false;
     let saved = false;
     await work("PDFを保存中", async (signal) => {
       const bytes = await exportDocument(snapshot.document, progress, signal);

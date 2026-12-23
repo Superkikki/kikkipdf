@@ -1,3 +1,4 @@
+import type { PanelRequest } from "./operations";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Files,
@@ -35,13 +36,13 @@ export function Sidebar({
   selectObject,
   hidden = false,
   onClose,
-  searchRequest = 0,
+  panelRequest,
   search,
   pageAction,
 }: {
   pageAction: (action: PageAction, pageId: string) => void;
   search: DocumentSearch;
-  searchRequest?: number;
+  panelRequest: PanelRequest;
   hidden?: boolean;
   onClose?: () => void;
   model: DocumentModel;
@@ -56,13 +57,14 @@ export function Sidebar({
   const closePageMenu = useCallback(() => setPageMenu(null), []);
   const reorder = usePageReorder(jump);
   const scroll = useRef<HTMLDivElement>(null);
-  const lastSearchRequest = useRef(searchRequest);
+  const lastPanelRequest = useRef(panelRequest);
   useEffect(() => {
-    if (searchRequest !== lastSearchRequest.current) {
-      lastSearchRequest.current = searchRequest;
-      setTab("search");
+    if (panelRequest !== lastPanelRequest.current) {
+      lastPanelRequest.current = panelRequest;
+      closePageMenu();
+      setTab(panelRequest.tab);
     }
-  }, [searchRequest]);
+  }, [panelRequest, closePageMenu]);
   useEffect(() => {
     if (hidden || tab !== "pages") return;
     const el = scroll.current;
@@ -203,7 +205,7 @@ export function Sidebar({
         {tab === "comments" && <CommentsPanel model={model} jump={jump} />}
         {tab === "layers" && <LayerPanel model={model} />}
         {tab === "search" && (
-          <SearchPanel search={search} focusRequest={searchRequest} />
+          <SearchPanel search={search} focusRequest={panelRequest.serial} />
         )}
         {tab === "attachments" && <AttachmentPanel model={model} />}
         {tab === "ocr" && (

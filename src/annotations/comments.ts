@@ -17,6 +17,7 @@ export interface ImportedComment {
 export interface CommentRow {
   id: string; key: string; pageId: string; pageIndex: number; text: string; author: string;
   reviewStatus: ReviewStatus; reviewable: boolean; subtype?: string; added: boolean; editable: boolean;
+  replies?: import("./replies").Reply[];
   importedMarkup?: boolean;
 }
 const markup = new Set(["Text", "Highlight", "Underline", "StrikeOut", "Squiggly", "Ink", "FreeText", "Stamp", "Caret", "Circle", "Square", "Polygon", "PolyLine"]);
@@ -62,26 +63,29 @@ export function buildComments(model: DocumentModel, imported: ImportedComment[])
       .map((comment) => ({ id: comment.id, key: `${page.id}:${comment.id}`, pageId: page.id, pageIndex,
         text: page.annotationEdits?.[comment.id]?.text ?? comment.text,
         author: page.annotationEdits?.[comment.id]?.author ?? comment.author,
+        replies: page.annotationEdits?.[comment.id]?.replies,
         reviewStatus: page.annotationEdits?.[comment.id]?.reviewStatus ?? comment.reviewStatus,
         subtype: comment.subtype, reviewable: comment.reviewable, added: false, editable: /^\d+R\d*$/.test(comment.id) })),
     ...(page.importedMarkups ?? []).map(markup => ({
       id: markup.id, key: `${page.id}:xfdf:${markup.id}`, pageId: page.id, pageIndex,
-      text: markup.text, author: markup.author, reviewStatus: markup.reviewStatus, subtype: markup.subtype,
+      replies: markup.replies, text: markup.text, author: markup.author, reviewStatus: markup.reviewStatus, subtype: markup.subtype,
       reviewable: markup.subtype === "Text", added: false, editable: true, importedMarkup: true,
     })),
     ...page.objects.filter((object) => ["note", "highlight", "underline", "strike", "ink"].includes(object.kind)).map((object) => ({
-      id: object.id, key: object.id, pageId: page.id, pageIndex, text: object.text ?? "", author: object.author ?? "",
+      id: object.id, key: object.id, replies: object.replies, pageId: page.id, pageIndex, text: object.text ?? "", author: object.author ?? "",
       reviewStatus: object.reviewStatus ?? "None", subtype: object.kind === "note" ? "Text" : object.kind === "highlight" ? "Highlight" : object.kind === "underline" ? "Underline" : object.kind === "strike" ? "StrikeOut" : "Ink",
       reviewable: object.kind === "note", added: true, editable: true,
     })),
   ]);
 }
 
-export interface CommentFilters { query: string; author: string; status: string; pageId: string; subtype?: string }
+export interface CommentFilters { query: string; author: string; status: string; pageId: string; subtype?: string; replied?: boolean }
 const normalized = (text: string) => text.normalize("NFKC").toLocaleLowerCase();
 export function filterComments(comments: CommentRow[], filters: CommentFilters) {
   const query = normalized(filters.query.trim());
-  return comments.filter((comment) => (!query || normalized(`${comment.text}\n${comment.author}`).includes(query)) &&
+  return comments.filter((comment) => (!query || normalized(`${comment.text}\n${comment.author}`).includes(query) ||
+    comment.replies?.some(reply => normalized(`${reply.text}\n${reply.author}`).includes(query))) &&
+    (!filters.replied || !!comment.replies?.length) &&
     (!filters.author || comment.author === filters.author) &&
     (!filters.status || (comment.reviewable && comment.reviewStatus === filters.status)) &&
     (!filters.pageId || comment.pageId === filters.pageId) &&

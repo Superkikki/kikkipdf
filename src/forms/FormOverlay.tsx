@@ -37,7 +37,7 @@ export function FormOverlay({
             f.multiline ? (
               <textarea
                 aria-label={f.name}
-                readOnly={f.readOnly}
+                readOnly={f.readOnly || !!f.calculation}
                 maxLength={f.maxLength}
                 value={String(f.value)}
                 rows={f.multiline ? 3 : 1}
@@ -46,7 +46,7 @@ export function FormOverlay({
             ) : (
               <input
                 aria-label={f.name}
-                readOnly={f.readOnly}
+                readOnly={f.readOnly || !!f.calculation}
                 maxLength={f.maxLength}
                 value={String(f.value)}
                 onChange={(e) => update(f.id, e.target.value)}

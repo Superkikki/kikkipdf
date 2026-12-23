@@ -1,3 +1,4 @@
+import { calculateForms } from "./calculations";
 import { FormDetection } from "./FormDetection";
 import { useState } from "react";
 import type { DocumentModel, FieldValue } from "../state/model";
@@ -19,6 +20,7 @@ export function FormPanel({
   active: string;
 }) {
   const { fields, error, loading } = useImportedForms(model.sources);
+  const calculationErrors = calculateForms(model).errors;
   const [tab, setTab] = useState("fill");
   const [busy, setBusy] = useState(false);
   const [dataError, setDataError] = useState("");
@@ -73,6 +75,7 @@ export function FormPanel({
         </button>
         <button className={tab === "detect" ? "active" : ""} onClick={() => setTab("detect")}>入力枠を自動検出</button>
       </div>
+      {calculationErrors.size > 0 && <p role="alert" className="warning">フォームの計算エラー：{[...calculationErrors.values()].join(" / ")} 計算結果を空欄にしています。入力または計算設定を修正してからPDFを保存してください。</p>}
       <label className="form-flatten">
         <input
           type="checkbox"
@@ -98,7 +101,7 @@ export function FormPanel({
       ) : (
         <>
           <p className="notice">
-            標準AcroFormを保持して保存します。入力欄の外観は保存後に更新されます。同名フィールドの結合時は名前に連番が付きます。XFA・計算スクリプトは未対応です。
+            標準AcroFormを保持して保存します。入力欄の外観は保存後に更新されます。同名フィールドの結合時は名前に連番が付きます。追加欄の自動計算は「フォームを作成・編集」で設定できます。既存の計算スクリプトとXFAは未対応です。
           </p>
           <div className="form-kind-buttons">
             <button disabled={busy || loading || !!error || !dataFields(model, fields).length} onClick={() => void transfer(false)}>フォーム値をXFDF保存</button>

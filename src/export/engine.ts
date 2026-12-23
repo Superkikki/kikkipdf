@@ -1,3 +1,4 @@
+import { checkedFormCalculations } from "../forms/calculations";
 import { writeMarkup } from "../annotations/pdfMarkup";
 import { writeImportedMarkup } from "../annotations/pdfImportedMarkup";
 import { writeCommentMetadata } from "../annotations/commentMetadata";
@@ -65,6 +66,7 @@ export async function exportPdf(
   options: ExportOptions = {},
   progress: (v: number) => void = () => {},
 ): Promise<Uint8Array> {
+  model = checkedFormCalculations(model);
   const output = await PDFDocument.create();
   checkFontBudget(model.fonts ?? {});
   output.registerFontkit(fontkit);

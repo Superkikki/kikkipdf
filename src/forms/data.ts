@@ -11,7 +11,7 @@ export function dataFields(model: DocumentModel, imported: FormDescriptor[]): Da
     ...imported.filter(field => field.widgets.some(widget => model.pages.some(page =>
       page.sourceId === field.sourceId && page.sourceIndex === widget.pageIndex))).map(field => resolveImportedForm(field, model)).filter(field => !field.deleted),
     ...(model.formFields ?? []).filter(field => model.pages.some(page => page.id === field.pageId))
-      .map(field => ({ ...field, key: `new:${field.id}`, checkboxOnValue: "Yes" })),
+      .map(field => ({ ...field, readOnly: field.readOnly || !!field.calculation, key: `new:${field.id}`, checkboxOnValue: "Yes" })),
   ];
 }
 export function applyFormData(imported: FormDescriptor[], entries: { name: string; values: string[] }[]) {

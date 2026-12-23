@@ -1,5 +1,10 @@
+import { fileActions, pageActions, needsDocument } from "./operations";
+import { CommandPalette, type PaletteNavigation } from "./CommandPalette";
+import { flushInlineText } from "../editor/flushInlineText";
+import { flushDocumentName } from "../editor/flushDocumentName";
 import { useEffect, useRef, useState } from "react";
 import {
+  Search,
   FolderOpen,
   Save,
   Undo2,
@@ -41,6 +46,7 @@ import {
 import { APP_NAME } from "../config";
 import type { Tool } from "../viewer/PageView";
 export type Action =
+  | "accessibility"
   | "officeImport"
   | "officeExportWord"
   | "officeExportExcel"
@@ -90,7 +96,8 @@ export function Toolbar({
   action,
   tool,
   setTool,
-  hasDocument,
+  navigation,
+  busy,
   canUndo,
   canRedo,
   theme,
@@ -101,7 +108,8 @@ export function Toolbar({
   action: (a: Action) => void;
   tool: Tool;
   setTool: (t: Tool) => void;
-  hasDocument: boolean;
+  navigation: PaletteNavigation;
+  busy: boolean;
   canUndo: boolean;
   canRedo: boolean;
   theme: string;
@@ -109,6 +117,15 @@ export function Toolbar({
   category: string;
   setCategory: (s: string) => void;
 }) {
+  const hasDocument = !!navigation.model;
+  const [palette, setPalette] = useState(false);
+  const launch = useRef<HTMLButtonElement>(null);
+  function openPalette() {
+    if (busy || document.querySelector("dialog[open]")) return;
+    if (!flushInlineText() || !flushDocumentName()) return;
+    menubar.current?.querySelector("details[open]")?.removeAttribute("open");
+    setPalette(true);
+  }
   const menubar = useRef<HTMLDivElement>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -136,7 +153,31 @@ export function Toolbar({
       if (!(e.target instanceof Element && root?.contains(e.target))) closeMenus();
       else if (!e.target.closest("details")) closeMenus();
     }
-    function escape(e: KeyboardEvent) {
+    function keydown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey &&
+          e.key.toLowerCase() === "k" && !e.defaultPrevented && !e.isComposing && e.keyCode !== 229) {
+        if (document.querySelector("dialog[open]")) return;
+        e.preventDefault();
+        launch.current?.click();
+        return;
+      }
+      if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key) &&
+        !e.altKey && !e.ctrlKey && !e.metaKey && e.target instanceof Element) {
+        const menu = e.target.closest<HTMLDetailsElement>("details.menu");
+        if (!menu || !root?.contains(menu)) return;
+        const summary = menu.querySelector("summary");
+        if (!menu.open && e.target !== summary) return;
+        e.preventDefault();
+        e.stopPropagation();
+        menu.open = true;
+        const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+        const current = buttons.indexOf(e.target as HTMLButtonElement);
+        const index = e.key === "Home" ? 0 : e.key === "End" ? buttons.length - 1 :
+          current < 0 ? (e.key === "ArrowUp" ? buttons.length - 1 : 0) :
+            (current + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[index]?.focus();
+        return;
+      }
       if (e.key !== "Escape") return;
       const open = root?.querySelector<HTMLDetailsElement>("details[open]");
       if (open) {
@@ -154,11 +195,11 @@ export function Toolbar({
       });
     }
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape, true);
+    document.addEventListener("keydown", keydown, true);
     root.addEventListener("toggle", toggle, true);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape, true);
+      document.removeEventListener("keydown", keydown, true);
       root.removeEventListener("toggle", toggle, true);
     };
   }, []);
@@ -204,38 +245,13 @@ export function Toolbar({
         <details className="menu">
           <summary>ファイル</summary>
           <div>
-            {[
-              ["open", "開く", "Ctrl+O"],
-              ["new", "新規PDF", ""],
-              ["projectOpen", "編集プロジェクトを開く", ""],
-              ["projectSave", "編集プロジェクトを保存", ""],
-              ["print", "印刷", "Ctrl+P"],
-              ["save", "保存", "Ctrl+S"],
-              ["saveAs", "名前を付けて保存", "Ctrl+Shift+S"],
-              ["rename", "名前を変更", "F2"],
-              ["merge", "PDFを結合 / 追加", ""],
-              ["imagesPdf", "画像からPDFを作成", ""],
-              ["officeImport", "OfficeからPDFを作成", ""],
-              ["officeExportWord", "Word形式で書き出し（テキスト）", ""],
-              ["officeExportExcel", "Excel形式で書き出し（テキスト）", ""],
-              ["officeExportPowerPoint", "PowerPoint形式で書き出し（画像）", ""],
-              ["optimize", "PDF圧縮・最適化", ""],
-              ["batchPdf", "複数PDFを一括処理", ""],
-              ["png", "現在のページをPNGへ", ""],
-              ["jpeg", "現在のページをJPEGへ", ""],
-              ["batchImages", "ページを一括画像出力（ZIP）", ""],
-              ["textExport", "テキストを抽出", ""],
-              ["metadata", "文書のプロパティ", ""],
-            ].map(([id, label, key]) => (
+            {fileActions.map(([id, label, key]) => (
               <button
                 key={id}
-                disabled={
-                  !hasDocument &&
-                  !["open", "new", "projectOpen", "imagesPdf", "officeImport", "batchPdf"].includes(id)
-                }
+                disabled={!hasDocument && needsDocument(id)}
                 onClick={(e) => {
                   e.currentTarget.closest("details")?.removeAttribute("open");
-                  action(id as Action);
+                  action(id);
                 }}
               >
                 {label}
@@ -247,24 +263,13 @@ export function Toolbar({
         <details className="menu">
           <summary>ページ</summary>
           <div>
-            {[
-              ["rotate", "90° 回転"],
-              ["duplicate", "複製"],
-              ["delete", "削除"],
-              ["blank", "空白ページを追加"],
-              ["extract", "ページを抽出"],
-              ["split", "1ページずつ分割"],
-              ["splitZip", "分割してZIPに保存"],
-              ["pageBatch", "ページを一括操作"],
-              ["pageOrder", "ページ順序を編集"],
-              ["crop", "トリミング"],
-            ].map(([id, label]) => (
+            {pageActions.map(([id, label]) => (
               <button
                 disabled={!hasDocument}
                 key={id}
                 onClick={(e) => {
                   e.currentTarget.closest("details")?.removeAttribute("open");
-                  action(id as Action);
+                  action(id);
                 }}
               >
                 {label}
@@ -273,6 +278,11 @@ export function Toolbar({
           </div>
         </details>
         <div className="menubar-spacer" />
+        <button className="palette-launch" ref={launch} disabled={busy}
+          aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog"
+          aria-label="操作を検索" title="操作を検索 (Ctrl+K)" onClick={openPalette}>
+          <Search size={15} /><span>操作を検索</span><kbd>Ctrl K</kbd>
+        </button>
         <span className="local-label">
           <span className="local-dot" />
           LOCAL WORKSPACE
@@ -281,6 +291,16 @@ export function Toolbar({
           {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
         </button>
       </div>
+      {palette && !busy && (
+        <CommandPalette navigation={navigation} action={action}
+          canUndo={canUndo} canRedo={canRedo} toggleTheme={toggleTheme}
+          chooseTool={(id, group) => {
+            setCategory(group);
+            setCollapsed(false);
+            setTool(id);
+          }}
+          close={() => setPalette(false)} />
+      )}
       <div className="ribbon-tabs">
         {["編集", "ページ管理", "注釈", "ツール"].map((t) => (
           <button

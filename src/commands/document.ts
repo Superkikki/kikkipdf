@@ -124,6 +124,8 @@ export function duplicatePage(id: string): Command {
         }),
       } : {}),
     };
+    const copiedFields = (d.formFields ?? []).filter(field => field.pageId === id);
+    const copiedIds = new Map(copiedFields.map(field => [field.id, uid()]));
     return {
       ...d,
       pages: [...d.pages.slice(0, i + 1), copy, ...d.pages.slice(i + 1)],
@@ -133,7 +135,8 @@ export function duplicatePage(id: string): Command {
           .filter((f) => f.pageId === id)
           .map((f) => ({
             ...f,
-            id: uid(),
+            id: copiedIds.get(f.id)!,
+            calculation: f.calculation ? { ...f.calculation, sources: f.calculation.sources.map(source => copiedIds.get(source) ?? source) } : undefined,
             pageId: copy.id,
             name: f.name + "_copy",
           })),

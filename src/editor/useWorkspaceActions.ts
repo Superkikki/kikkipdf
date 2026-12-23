@@ -9,10 +9,9 @@ import { convertOffice, type OfficeInput } from "../platform/office";
 import { createTextDocx } from "../office/docx";
 import { createTextXlsx } from "../office/xlsx";
 import { importPdf, releasePdfs } from "../viewer/pdf";
-import { exportProject, exportDocument, createImagePdf, exportSplitZip } from "../export/client";
+import { exportProject, inspectDocumentAccessibility, exportDocument, createImagePdf, exportSplitZip } from "../export/client";
 import { exportPageImages, exportText, extractPageTexts } from "../export/batch";
 import { rasterPage } from "../export/raster";
-import { recognize } from "../ocr/engine";
 import { applyRedactions } from "../redaction/engine";
 import { parseRange } from "../pages/ranges";
 import { batchPageCommand, batchPageLabels, type BatchPageOperation } from "../pages/batchOperations";
@@ -560,6 +559,7 @@ export function useWorkspaceActions(options: WorkspaceActionsOptions) {
           if (r) {
             const indices = parseRange(r.range, doc.pages.length);
             await work("OCRを準備中", async (signal) => {
+              const { recognize } = await import("../ocr/engine");
               const results = await recognize(
                 doc,
                 indices,
@@ -666,6 +666,14 @@ export function useWorkspaceActions(options: WorkspaceActionsOptions) {
             );
           });
           break;
+        case "accessibility": {
+          let message = "";
+          await work("アクセシビリティの基本情報を確認中", async (signal) => {
+            message = await inspectDocumentAccessibility(doc, signal);
+          });
+          if (message) await ask({ title: "アクセシビリティの基本確認", message, confirm: "閉じる" });
+          break;
+        }
         case "metadata": {
           const bytes = Object.values(doc.sources).reduce(
             (n, s) => n + s.bytes.length,

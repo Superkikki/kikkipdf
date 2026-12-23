@@ -31,6 +31,7 @@ export interface WorkerMessage {
   retain: string[];
 }
 export type WorkerRequest =
+  | { id: number; type: "accessibility"; model: DocumentModel }
   | { id: number; type: "processPdf"; bytes: Uint8Array; options: ProcessingOptions }
   | {
       id: number;
@@ -77,7 +78,11 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
     binaries.retain(new Set(e.data.retain));
     const req = restoreBinaries<WorkerRequest>(e.data.request, binaries.get);
     let result: unknown;
-    if (req.type === "processPdf") result = await processPdf(req.bytes, req.options, progress => postMessage({ id, progress }));
+    if (req.type === "accessibility") {
+      const { inspectAccessibility } = await import("../accessibility/inspect");
+      result = await inspectAccessibility(await exportPdf(req.model));
+    }
+    else if (req.type === "processPdf") result = await processPdf(req.bytes, req.options, progress => postMessage({ id, progress }));
     else if (req.type === "imageExtract")
       result = await isolatedImagePdf(req.bytes, req.reference);
     else if (req.type === "directInspect")

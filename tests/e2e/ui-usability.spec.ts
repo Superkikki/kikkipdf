@@ -2,6 +2,93 @@ import { test, expect, type Page } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { readFile } from "node:fs/promises";
 
+test("welcome actions and file menu stay within a phone-sized viewport", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.keyboard.press("Escape");
+  const welcome = page.locator(".welcome");
+  expect(await welcome.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  for (const control of [page.locator(".ribbon-tabs"), page.locator(".welcome-actions")]) {
+    expect(await control.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.locator(".menu").first().locator("summary").click();
+  const menu = (await page.locator(".menu").first().locator("div").boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(8);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(382);
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: info.outputPath("welcome-mobile.png") });
+});
+
+test("file menu supports arrow navigation and skips unavailable actions", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ghost-opening")).toHaveCount(0);
+  const file = page.locator(".menu").first();
+  await file.locator("summary").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(file).toHaveAttribute("open");
+  await expect(file.getByRole("button", { name: "開く Ctrl+O", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(file.getByRole("button", { name: "新規PDF", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(file.getByRole("button", { name: "画像からPDFを作成", exact: true })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(file.getByRole("button", { name: "複数PDFを一括処理", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(file.getByRole("button", { name: "開く Ctrl+O", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(file.getByRole("button", { name: "複数PDFを一括処理", exact: true })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(file.getByRole("button", { name: "開く Ctrl+O", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(file.locator("summary")).toBeFocused();
+});
+
+test("welcome drop area also opens the file picker from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".ghost-opening")).toHaveCount(0);
+  const area = page.getByRole("button", { name: "PDFファイルを選択", exact: true });
+  await area.focus();
+  const chooser = page.waitForEvent("filechooser");
+  await page.keyboard.press("Enter");
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await (await chooser).setFiles({
+    name: "keyboard-open.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await pdf.save()),
+  });
+  await expect(page.locator(".document-tab")).toContainText("keyboard-open.pdf");
+});
+
+test("narrow editor keeps save, panel toggles, page navigation and zoom reachable", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await openFixture(page);
+  await page.getByRole("button", { name: "サイドバー", exact: true }).click();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const editTab = (await page.getByRole("button", { name: "編集", exact: true }).boundingBox())!;
+    const toolsTab = (await page.getByRole("button", { name: "ツール", exact: true }).boundingBox())!;
+    expect(toolsTab.y).toBe(editTab.y);
+    for (const selector of [".ribbon-tabs", ".document-tab", ".statusbar"]) {
+      expect(await page.locator(selector).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    for (const control of [
+      page.getByRole("button", { name: "保存", exact: true }),
+      page.getByRole("button", { name: "プロパティパネル", exact: true }),
+      page.getByLabel("ページ番号", { exact: true }),
+      page.getByLabel("ズーム", { exact: true }),
+    ]) await expect(control).toBeInViewport();
+  }
+  await page.getByTitle("次のページ", { exact: true }).click();
+  await expect(page.getByLabel("ページ番号", { exact: true })).toHaveValue("2");
+  await page.getByLabel("ズーム", { exact: true }).selectOption("page");
+  await page.screenshot({ path: info.outputPath("editor-mobile.png") });
+});
+
 async function openFixture(page: Page, count = 3) {
   const pdf = await PDFDocument.create();
   for (let i = 0; i < count; i++) {

@@ -516,7 +516,7 @@ export function createFormField(
   }
   setFieldValue(created, field.value);
   if (field.defaultValue !== undefined) setFieldDefaultValue(created, field.defaultValue);
-  if (field.readOnly) created.enableReadOnly();
+  if (field.readOnly || field.calculation) created.enableReadOnly();
   if (field.required) created.enableRequired();
   // Unlike appearance subsets, the shared full font permits future input in other viewers.
   created.acroField.setDefaultAppearance(`/KikkiForm ${field.fontSize} Tf 0 g`);

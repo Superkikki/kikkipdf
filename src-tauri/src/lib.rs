@@ -43,7 +43,7 @@ async fn select_files(
         } else if kind == "font" {
             dialog.add_filter("Static TrueType / OpenType", &["ttf", "otf"])
         } else if kind == "json" {
-            dialog.add_filter("Kikki PDF Bookmarks JSON", &["json"])
+            dialog.add_filter("Kikki PDF JSON", &["json"])
         } else if kind == "csv" {
             dialog.add_filter("CSV Comments", &["csv"])
         } else if kind == "xfdf" {

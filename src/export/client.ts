@@ -119,3 +119,6 @@ export const exportAttachmentZip = (model: import("../attachments/batch").Attach
 
 export const optimizePdf = (bytes: Uint8Array, options: import("../optimization/engine").ProcessingOptions, progress?: (n: number) => void, signal?: AbortSignal) =>
   run<import("../optimization/engine").OptimizationResult>({ type: "processPdf", bytes, options }, progress, signal);
+
+export const inspectDocumentAccessibility = (model: DocumentModel, signal?: AbortSignal) =>
+  run<string>({ type: "accessibility", model }, undefined, signal);

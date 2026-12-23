@@ -1,3 +1,4 @@
+import { CalculationEditor } from "./CalculationEditor";
 import { ChoiceOptionsEditor } from "./ChoiceOptionsEditor";
 import { normalizeChoiceValue } from "./importedSettings";
 import { useState } from "react";
@@ -235,6 +236,7 @@ export function FormDesigner({
               />
             </label>
           )}
+          {field.kind === "text" && <CalculationEditor key={`${field.id}:${JSON.stringify(field.calculation)}`} model={model} field={field} />}
           <button
             className="danger"
             onClick={() => {

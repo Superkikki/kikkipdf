@@ -1,3 +1,5 @@
+import type { Reply } from "../annotations/replies";
+import type { FormCalculation } from "../forms/calculations";
 import type {
   SourceTextReference,
   SourceImageReference,
@@ -27,6 +29,7 @@ export type ReviewStatus = "None" | "Accepted" | "Rejected" | "Cancelled" | "Com
 export interface AnnotationEdit {
   text?: string;
   author?: string;
+  replies?: Reply[];
   reviewStatus?: ReviewStatus;
   deleted?: boolean;
   link?: LinkTarget;
@@ -48,6 +51,7 @@ export interface ImportedMarkup extends Box {
   name?: string;
   text: string;
   author: string;
+  replies?: Reply[];
   reviewStatus: ReviewStatus;
   color: string | null;
   opacity: number;
@@ -69,6 +73,7 @@ export interface EditObject extends Box {
   strokeWidth: number;
   text?: string;
   author?: string;
+  replies?: Reply[];
   reviewStatus?: ReviewStatus;
   textStrokeWidth?: number;
   textStrokeColor?: string;
@@ -185,6 +190,7 @@ export interface ImportedFormEdit {
   choiceOptions?: ChoiceOption[];
 }
 export interface FormFieldModel extends Box {
+  calculation?: FormCalculation;
   id: string;
   pageId: string;
   name: string;
