@@ -1,10 +1,11 @@
+import { PWA } from "../config";
 import type { ObjectMenuActions } from "../editor/objectActions";
 import { FormOverlay } from "../forms/FormOverlay";
 import {
   ImportedFormOverlay,
   type FormEditSelection,
 } from "../forms/ImportedFormOverlay";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TextLayer, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type {
   DocumentModel,
@@ -89,7 +90,9 @@ export function PageView({
     onEditingChange?.(page.id, !!editing);
   }, [editing, page.id, onEditingChange]);
   const source = page.sourceId ? model.sources[page.sourceId] : undefined;
-  const directKey = JSON.stringify({ text: directReferences(page), images: directImageEdits(page) });
+  const directKey = useMemo(() => JSON.stringify({
+    text: directReferences(page), images: directImageEdits(page),
+  }), [page]);
   const currentImages = useRef(model.images);
   currentImages.current = model.images;
   const currentPage = useRef(page);
@@ -109,7 +112,10 @@ export function PageView({
       (entries) => {
         setVisible(entries[0].isIntersecting);
       },
-      { rootMargin: thumbnail ? "120px" : "600px" },
+      {
+        root: PWA ? host.current?.closest(thumbnail ? ".side-scroll" : ".viewer-scroll") : null,
+        rootMargin: thumbnail ? "120px" : PWA ? "180px" : "600px",
+      },
     );
     if (host.current) observer.observe(host.current);
     return () => observer.disconnect();
@@ -144,7 +150,7 @@ export function PageView({
       const ratio = Math.min(window.devicePixelRatio || 1, 2);
       const rasterScale = Math.min(
         scale * ratio,
-        Math.sqrt(12_000_000 / (page.width * page.height)),
+        Math.sqrt((PWA ? 4_000_000 : 12_000_000) / (page.width * page.height)),
       );
       const viewport = p.getViewport({ scale: rasterScale, rotation: 0 });
       const config = await layerConfig(pdf, directReferences(currentPage.current).length || directImageEdits(currentPage.current).length
@@ -173,8 +179,10 @@ export function PageView({
         const viewport = p.getViewport({ scale: 1, rotation: 0 });
         textEl.style.setProperty("--scale-factor", "1");
         textEl.style.setProperty("--total-scale-factor", "1");
+        const content = await p.getTextContent();
+        if (cancelled) return;
         layer = new TextLayer({
-          textContentSource: await p.getTextContent(),
+          textContentSource: content,
           container: textEl,
           viewport,
         });
@@ -191,6 +199,10 @@ export function PageView({
     return () => {
       cancelled = true;
       render?.cancel();
+      // Detached canvases can hold on to their backing stores on mobile Safari.
+      if (PWA && canvasEl && !canvasEl.isConnected) {
+        canvasEl.width = canvasEl.height = 0;
+      }
       layer?.cancel();
       release?.();
       textEl?.replaceChildren();

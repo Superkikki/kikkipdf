@@ -6,7 +6,7 @@ import { readFile } from "node:fs/promises";
 test("install, restart offline, open a local PDF, rotate and download a copy", async ({ page: initial, context }, info) => {
   // Stop the HTTP server to test a real offline launch in both browser engines.
   const server = await preview({
-    configFile: false, build: { outDir: "dist-pwa" },
+    base: process.env.PWA_BASE || "/", configFile: false, build: { outDir: "dist-pwa" },
     preview: { host: "127.0.0.1", port: 0 },
   });
   const url = server.resolvedUrls!.local[0];
@@ -40,9 +40,14 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
   const first = page.locator(".viewer-scroll .page-view").first();
   await expect(first).toHaveAttribute("data-rendered", "true");
   await expect(page.locator(".sidebar")).toBeHidden();
+  await expect(page.locator(".sidebar .thumbnail")).toHaveCount(0);
   await expect(first.locator(".page-content")).toHaveCSS("touch-action", "pan-x pan-y");
   await page.screenshot({ path: info.outputPath("editor.png") });
-  await first.locator(".page-content").evaluate(el => {
+  const paints = await first.locator(".page-content").evaluate(async el => {
+    const canvas = el.querySelector("canvas")!;
+    let writes = 0;
+    const observer = new MutationObserver(records => { writes += records.length; });
+    observer.observe(canvas, { attributeFilter: ["width"] });
     function gesture(type: string, distance: number) {
       const event = new Event(type, { bubbles: true, cancelable: true });
       const touches = distance ? [
@@ -53,11 +58,20 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
       el.dispatchEvent(event);
     }
     gesture("touchstart", 40);
-    gesture("touchmove", 80);
+    for (let i = 1; i <= 10; i++) {
+      gesture("touchmove", 40 + i * 4);
+      await new Promise(resolve => setTimeout(resolve, 45));
+    }
+    observer.disconnect();
     gesture("touchend", 0);
+    return writes;
   });
+  console.log("Canvas width changes during pinch", paints);
+  expect(paints).toBe(0);
   const zoom = page.getByLabel("ズーム", { exact: true });
   await expect.poll(async () => Number(await zoom.inputValue())).toBeGreaterThan(1);
+  await expect(first).toHaveAttribute("data-rendered", "true");
+  await expect.poll(() => first.locator(".page-content canvas").evaluate(c => (c as HTMLCanvasElement).width)).toBeGreaterThan(1000);
   await zoom.selectOption("width");
   await page.getByRole("button", { name: "ページ管理", exact: true }).tap();
   await page.getByRole("button", { name: "回転", exact: true }).tap();
@@ -72,8 +86,8 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
     const cache = await caches.open(keys.find(key => key.startsWith("kikki-pdf:"))!);
     return (await cache.keys()).map(request => new URL(request.url).pathname);
   });
-  expect(cached).toContain("/assets/ocr/jpn.traineddata");
-  expect(cached).toContain("/assets/NotoSansJP-Regular.otf");
+  expect(cached).toContain(new URL("assets/ocr/jpn.traineddata", url).pathname);
+  expect(cached).toContain(new URL("assets/NotoSansJP-Regular.otf", url).pathname);
   expect(cached.some(path => path.endsWith(".pdf"))).toBe(false);
   expect(errors).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { PWA } from "../config";
 import type { PanelRequest } from "./operations";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -131,7 +132,7 @@ export function Sidebar({
         </button>
       </div>
       <div className="side-scroll" ref={scroll}>
-        {tab === "pages" &&
+        {tab === "pages" && !(PWA && hidden) &&
           model.pages.map((p, i) => (
             <div className="thumbnail-item" key={p.id}>
             <div

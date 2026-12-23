@@ -42,6 +42,7 @@ export function Viewer({
   bookmarkNavigation: BookmarkNavigation | null;
   onBookmarkNavigated: (id: string) => void;
 }) {
+  const pages = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 800, height: 700 });
   const [editingPage, setEditingPage] = useState<string | null>(null);
@@ -160,29 +161,46 @@ export function Viewer({
         pending = undefined;
       });
     }
-    let pinch: { distance: number; scale: number } | undefined;
+    // Preview only the existing pixels. Reflow pages and rasterize once on release.
+    const surface = pages.current!;
+    let pinch: { distance: number; scale: number; x: number; y: number; target?: number } | undefined;
+    function resetPreview() {
+      surface.style.transform = "";
+      surface.style.transformOrigin = "";
+      pinch = undefined;
+    }
     function touch(e: TouchEvent) {
-      if (e.touches.length !== 2) {
-        pinch = undefined;
+      if (e.type === "touchcancel" || e.touches.length !== 2) {
+        const last = pinch;
+        if (!last) return;
+        resetPreview();
+        if (e.type === "touchend" && last.target !== undefined) {
+          zoomState.current.anchorZoom(last.x, last.y);
+          zoomState.current.onZoom(last.target);
+        }
         return;
       }
-      if (!(e.target instanceof Element && e.target.closest(".tool-select"))) return;
+      if (!pinch && !(e.target instanceof Element && e.target.closest(".tool-select"))) return;
       if (e.cancelable) e.preventDefault();
       const [a, b] = e.touches;
       const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       if (!distance) return;
-      if (!pinch || e.type === "touchstart") {
-        pinch = { distance, scale: zoomState.current.scale };
+      if (!pinch) {
+        if (e.type !== "touchstart") return;
+        const x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
+        const bounds = surface.getBoundingClientRect();
+        pinch = { distance, scale: zoomState.current.scale, x, y };
+        surface.style.transformOrigin = `${x - bounds.left}px ${y - bounds.top}px`;
         return;
       }
-      zoomState.current.anchorZoom((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
-      pending = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.scale * distance / pinch.distance));
-      schedule();
+      pinch.target = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.scale * distance / pinch.distance));
+      surface.style.transform = `scale(${pinch.target / pinch.scale})`;
     }
     const gestures = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
     if (PWA) for (const type of gestures) el.addEventListener(type, touch, { passive: false });
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
+      resetPreview();
       el.removeEventListener("wheel", wheel);
       if (PWA) for (const type of gestures) el.removeEventListener(type, touch);
       cancelAnimationFrame(frame);
@@ -208,6 +226,7 @@ export function Viewer({
           onSelect(id);
         }}
       />
+      <div ref={pages}>
       {model.pages.map((p, i) => {
         const size = pageSize(p);
         const scale = pageScale(size, space, zoom);
@@ -246,6 +265,7 @@ export function Viewer({
           </section>
         );
       })}
+      </div>
       <div className="document-end">
         ドキュメントの終わり · {model.pages.length} ページ
       </div>
