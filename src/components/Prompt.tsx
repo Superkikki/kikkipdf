@@ -4,6 +4,7 @@ export interface PromptOptions {
   title: string;
   message?: string;
   confirm?: string;
+  cancel?: string;
   danger?: boolean;
   fields?: {
     key: string;
@@ -108,7 +109,7 @@ function PromptForm({
         </div>
         <footer>
           <button type="button" onClick={() => finish(null)}>
-            キャンセル
+            {options.cancel ?? "キャンセル"}
           </button>
           <button
             className={options.danger ? "danger primary" : "primary"}

@@ -79,9 +79,10 @@ export function useWorkspaceActions(options: WorkspaceActionsOptions) {
         if (!(await mayDiscard())) return;
         const files = await pickFiles("image", true);
         if (!files.length) return;
-        await work("画像からPDFを作成中", async () => {
+        await work("画像からPDFを作成中", async (signal) => {
           const images = [];
           for (const f of files) {
+            signal.throwIfAborted();
             const mime = /\.jpe?g$/i.test(f.name) ? "image/jpeg" : "image/png";
             const bitmap = await createImageBitmap(
               new Blob([new Uint8Array(f.bytes)], { type: mime }),
@@ -96,8 +97,9 @@ export function useWorkspaceActions(options: WorkspaceActionsOptions) {
           }
           const model = await importPdf({
             name: "画像から作成.pdf",
-            bytes: await createImagePdf(images),
-          });
+            bytes: await createImagePdf(images, signal),
+          }, progress, signal);
+          await releasePdfs(model.sources);
           documentStore.load(model, true);
           setActive(model.pages[0].id);
         });
@@ -121,7 +123,7 @@ export function useWorkspaceActions(options: WorkspaceActionsOptions) {
           const model = await importPdf({ name: file.name.replace(/\.[^.]+$/, "") + ".pdf", bytes }, progress);
           if (signal.aborted) throw new DOMException("キャンセル", "AbortError");
           await clearRecovery();
-          await releasePdfs();
+          await releasePdfs(model.sources);
           documentStore.load(model, true);
           setActive(model.pages[0].id);
           setSelected(null);

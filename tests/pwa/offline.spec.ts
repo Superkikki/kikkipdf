@@ -50,6 +50,15 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
   await expect(page.locator(".sidebar .thumbnail")).toHaveCount(0);
   await expect(first.locator(".page-content")).toHaveCSS("touch-action", "pan-x pan-y");
   await page.screenshot({ path: info.outputPath("editor.png") });
+  await page.getByRole("button", { name: "読書モード" }).tap();
+  const reader = page.getByRole("dialog", { name: "読書モード" });
+  await expect(reader.getByRole("article")).toContainText("Local PDF");
+  await reader.getByRole("button", { name: "文字を大きく" }).tap();
+  await expect(reader.getByRole("article")).toHaveCSS("font-size", "22px");
+  await reader.getByRole("button", { name: "次へ" }).tap();
+  await expect(reader).toContainText("文字が見つかりません");
+  await reader.getByRole("button", { name: "前へ" }).tap();
+  await reader.getByTitle("閉じる").tap();
   const paints = await first.locator(".page-content").evaluate(async el => {
     const canvas = el.querySelector("canvas")!;
     let writes = 0;
@@ -93,11 +102,57 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
   const output = await PDFDocument.load(await readFile(await result.path()));
   expect(output.getPage(0).getRotation().angle).toBe(90);
   expect(output.getPageCount()).toBe(2);
+  const recoveryCount = () => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("kikki-pdf-local");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    const request = db.transaction("recovery").objectStore("recovery").count();
+    db.close();
+    return new Promise<number>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  });
+  await page.getByRole("button", { name: "未保存のまま戻る" }).tap();
+  expect(await recoveryCount()).toBe(1);
+  await expect(page.locator(".unsaved-dot")).toBeVisible();
+  const retry = page.waitForEvent("download");
+  await page.getByRole("button", { name: "保存", exact: true }).tap();
+  await retry;
+  await page.getByRole("button", { name: "保存を確認しました" }).tap();
+  await expect(page.locator(".unsaved-dot")).toHaveCount(0);
+  await expect.poll(recoveryCount).toBe(0);
   const again = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "開く", exact: true }).tap();
   await (await again).setFiles({ name: "local.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
   await expect.poll(async () => first.evaluate(el => el.clientHeight > el.clientWidth)).toBe(true);
   await expect(first).toHaveAttribute("data-rendered", "true");
+  const large = await PDFDocument.create();
+  for (let i = 0; i < 320; i++) large.addPage([400 + i, 600]);
+  const largeFile = { name: "large.pdf", mimeType: "application/pdf", buffer: Buffer.from(await large.save()) };
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const progress = document.querySelector<HTMLProgressElement>(".busy-card progress");
+      if (progress && progress.value > 0 && progress.value < 1) {
+        observer.disconnect();
+        document.querySelector<HTMLButtonElement>(".busy-card button")!.click();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+  });
+  const cancelImport = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "開く", exact: true }).tap();
+  await (await cancelImport).setFiles(largeFile);
+  await expect(page.locator(".status-message")).toContainText("キャンセルしました");
+  await expect(page.locator(".document-name")).toContainText("local.pdf");
+  const retryImport = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "開く", exact: true }).tap();
+  await (await retryImport).setFiles(largeFile);
+  await expect(page.locator(".document-name")).toContainText("large.pdf");
+  await expect(page.locator(".page-section")).toHaveCount(320);
+  await expect(page.locator(".page-caption").last()).toContainText("719 × 600");
   const cached = await page.evaluate(async () => {
     const keys = await caches.keys();
     const cache = await caches.open(keys.find(key => key.startsWith("kikki-pdf:"))!);

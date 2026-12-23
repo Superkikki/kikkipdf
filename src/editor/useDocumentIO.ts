@@ -1,8 +1,9 @@
+import { withAbort } from "../commands/abort";
 import { PWA } from "../config";
 import { documentStore } from "../state/store";
 import type { DocumentModel } from "../state/model";
 import { mergeDocuments } from "../commands/document";
-import { clearRecovery } from "../state/recovery";
+import { clearRecovery, saveRecovery } from "../state/recovery";
 import { PDF_ACCEPT, chooseBrowserFiles, readBrowserFile, isTauri, pickFiles, recentPaths, saveBytes, type LocalFile } from "../platform/files";
 import { transformPdf } from "../platform/pdfSecurity";
 import { importPdf, releasePdfs } from "../viewer/pdf";
@@ -35,10 +36,10 @@ export function useDocumentIO(options: DocumentIOOptions) {
       danger: true,
     }));
   }
-  async function decode(file: LocalFile): Promise<DocumentModel> {
+  async function decode(file: LocalFile, signal: AbortSignal): Promise<DocumentModel> {
     try {
-      if (/\.kpdf$/i.test(file.name)) return await importProject(file.bytes);
-      return await importPdf(file, progress);
+      if (/\.kpdf$/i.test(file.name)) return await importProject(file.bytes, signal);
+      return await importPdf(file, progress, signal);
     } catch (e) {
       if ((e as { name?: string }).name !== "PasswordException") throw e;
       if (!isTauri())
@@ -59,7 +60,7 @@ export function useDocumentIO(options: DocumentIOOptions) {
       }
       const model = await importPdf(
         { ...file, bytes },
-        progress,
+        progress, signal,
       );
       model.path = undefined;
       setStatus(
@@ -76,7 +77,7 @@ export function useDocumentIO(options: DocumentIOOptions) {
         const [file] = await chooseBrowserFiles(PDF_ACCEPT);
         if (!file || !(await mayDiscard())) return;
         await work("PDFを読み込み中", async signal => {
-          const picked = await readBrowserFile(file);
+          const picked = await withAbort(readBrowserFile(file), signal);
           signal.throwIfAborted();
           await loadFiles([picked], false, signal);
         });
@@ -92,10 +93,11 @@ export function useDocumentIO(options: DocumentIOOptions) {
   }
   async function loadFiles(picked: LocalFile[], merge: boolean, signal: AbortSignal) {
     for (let i = 0; i < picked.length; i++) {
-      const model = await decode(picked[i]);
+      signal.throwIfAborted();
+      const model = await decode(picked[i], signal);
+      signal.throwIfAborted();
       if (merge || i > 0) documentStore.execute(mergeDocuments(model));
       else {
-        signal.throwIfAborted();
         await clearRecovery().catch(() => report("以前の復旧データを削除できませんでした。"));
         const project = /\.kpdf$/i.test(picked[i].name);
         await releasePdfs(project ? undefined : model.sources);
@@ -134,17 +136,36 @@ export function useDocumentIO(options: DocumentIOOptions) {
     })) return false;
     let saved = false;
     await work("PDFを保存中", async (signal) => {
+      const needsConfirmation = PWA && h.dirty;
+      if (needsConfirmation) {
+        // The OS may suspend the PWA as soon as the download starts.
+        await saveRecovery(snapshot.document).catch(() =>
+          report("復旧用のコピーを作成できません。保存先のPDFを必ず確認してください。"));
+        signal.throwIfAborted();
+      }
       const bytes = await exportDocument(snapshot.document, progress, signal);
+      signal.throwIfAborted();
       const result = await saveBytes(
         bytes,
         snapshot.document.name,
         as ? undefined : snapshot.document.path,
       );
       if (result) {
+        // A download click gives no confirmation that the browser wrote a file.
+        if (needsConfirmation && !await ask({
+          title: "PDFの保存を確認",
+          message: `「${result.name}」が端末に保存されたことを確認してください。未確認の場合は編集を未保存のまま残せます。`,
+          confirm: "保存を確認しました",
+          cancel: "未保存のまま戻る",
+        })) {
+          setStatus("編集を未保存のまま残しました");
+          return;
+        }
+        if (documentStore.history !== h) return;
         documentStore.saved(snapshot.token, result.name, result.path);
         if (!documentStore.history?.dirty) await clearRecovery();
         setRecent(await recentPaths());
-        setStatus(isTauri() ? "保存しました" : "PDFのダウンロードを開始しました");
+        setStatus(isTauri() || needsConfirmation ? "保存しました" : "PDFのダウンロードを開始しました");
         saved = true;
       }
     });

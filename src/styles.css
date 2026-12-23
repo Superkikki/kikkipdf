@@ -2343,3 +2343,42 @@ progress {
   .pwa .toolbar { padding-block: 0; }
   .pwa .welcome { padding-block: 12px; }
 }
+
+.dialog.reading-mode[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100vw);
+  max-width: 100vw;
+  height: 92dvh;
+  max-height: 100dvh;
+}
+.reading-mode .reading-settings, .dialog.reading-mode footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 14px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.reading-settings span { font-size: 11px; flex: 1; }
+.reading-mode button { min-width: 42px; min-height: 42px; background: var(--tint); }
+.reading-mode article {
+  flex: 1;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  line-height: 1.85;
+  padding: 16px 22px;
+  overscroll-behavior: contain;
+}
+@media (max-width: 600px) {
+  .dialog.reading-mode[open] {
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+  .reading-mode header { padding: 8px 16px; }
+}

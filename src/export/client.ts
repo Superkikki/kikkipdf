@@ -52,11 +52,11 @@ export const exportDocument = (
   );
 export const loadForms = (model: Pick<DocumentModel, "sources">) =>
   run<FormDescriptor[]>({ type: "forms", model: { sources: model.sources } });
-export const createImagePdf = (images: Parameters<typeof imagesToPdf>[0]) =>
+export const createImagePdf = (images: Parameters<typeof imagesToPdf>[0], signal?: AbortSignal) =>
   run<Uint8Array>({ type: "images", images } as Omit<
     Extract<WorkerRequest, { type: "images" }>,
     "id"
-  >);
+  >, undefined, signal);
 
 export const exportProject = (model: DocumentModel, signal?: AbortSignal) =>
   run<Uint8Array>({ type: "projectSave", model }, undefined, signal);

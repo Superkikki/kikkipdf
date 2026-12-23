@@ -1,6 +1,7 @@
 import type { Panel, PanelRequest } from "./components/operations";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
+  BookOpen,
   FileText,
   FolderOpen,
   Plus,
@@ -21,6 +22,7 @@ import { Toolbar } from "./components/Toolbar";
 import { DocumentName } from "./components/DocumentName";
 import { Sidebar } from "./components/Sidebar";
 import { Properties } from "./components/Properties";
+import { ReadingMode } from "./viewer/ReadingMode";
 import { Viewer } from "./viewer/Viewer";
 import { useDocumentSearch } from "./viewer/useDocumentSearch";
 import { PageLabelNavigation } from "./pages/PageLabelNavigation";
@@ -47,6 +49,7 @@ export function App() {
   const doc = w.document;
   const search = useDocumentSearch(doc, w.jump);
   const index = Math.max(0, doc?.pages.findIndex((p) => p.id === w.active) ?? 0);
+  const [reading, setReading] = useState<number | null>(null);
   const [showSidebar, setShowSidebar] = useState(() => !compactPwa());
   const [showProperties, setShowProperties] = useState(false);
   useEffect(() => {
@@ -142,6 +145,12 @@ export function App() {
             </span>
             <span className="tab-type">PDF</span>
             <div className="document-panel-controls">
+              <button aria-label="読書モード" title="読書モード" aria-haspopup="dialog"
+                disabled={!!w.busy} onClick={() => {
+                  if (flushInlineText()) setReading(index);
+                }}>
+                <BookOpen size={16} /><span>読書</span>
+              </button>
               <button
                 aria-label="サイドバー"
                 aria-expanded={showSidebar}
@@ -326,6 +335,12 @@ export function App() {
           </>
         )}
       </footer>
+      {doc && reading !== null && doc.pages[reading] && (
+        <ReadingMode model={doc} initial={reading} close={page => {
+          setReading(null);
+          if (page !== reading && doc.pages[page]) w.jump(doc.pages[page].id);
+        }} />
+      )}
       {w.error && (
         <div className="error-toast" role="alert">
           <span>{w.error}</span>
