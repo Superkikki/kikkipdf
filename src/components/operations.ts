@@ -1,6 +1,7 @@
+import { PWA } from "../config";
 import type { Action } from "./Toolbar";
 
-export const fileActions = [
+const allFileActions = [
   ["open", "開く", "Ctrl+O"],
   ["new", "新規PDF", ""],
   ["projectOpen", "編集プロジェクトを開く", ""],
@@ -24,6 +25,8 @@ export const fileActions = [
   ["metadata", "文書のプロパティ", ""],
   ["accessibility", "アクセシビリティの基本確認", ""],
 ] as const satisfies readonly (readonly [Action, string, string?])[];
+
+export const fileActions = allFileActions.filter(([id]) => !PWA || id !== "officeImport");
 
 export const pageActions = [
   ["rotate", "90° 回転"],

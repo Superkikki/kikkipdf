@@ -1,3 +1,4 @@
+import { ASSETS } from "../config";
 import { withAbort } from "../commands/abort";
 import { createWorker } from "tesseract.js";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -14,9 +15,9 @@ export async function recognize(
   const results = new Map<string, EditObject[]>();
   let pageIndex = 0;
   const creating = createWorker(language, 1, {
-    workerPath: "/assets/ocr/worker.min.js",
-    corePath: "/assets/ocr/",
-    langPath: "/assets/ocr/",
+    workerPath: ASSETS + "ocr/worker.min.js",
+    corePath: ASSETS + "ocr/",
+    langPath: ASSETS + "ocr/",
     gzip: false,
     workerBlobURL: false,
     logger: (m) => {

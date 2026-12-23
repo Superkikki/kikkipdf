@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { ASSETS } from "../config";
 import { processPdf, type ProcessingOptions } from "../optimization/engine";
 import { saveProject, openProject, zipFiles } from "../state/project";
 import { exportPdf, inspectForms, imagesToPdf } from "./engine";
@@ -117,7 +118,7 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
       writeOptionalContent(output, [layers.finish()]);
       result = await output.save();
     } else if (req.type === "export" || req.type === "split") {
-      font ??= fetch("/assets/NotoSansJP-Regular.otf")
+      font ??= fetch(ASSETS + "NotoSansJP-Regular.otf")
         .then((r) => {
           if (!r.ok) throw Error("ローカル日本語フォントを読み込めません。");
           return r.arrayBuffer();

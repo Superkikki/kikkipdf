@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Kikki PDF",
+  "short_name": "Kikki PDF",
+  "lang": "ja",
+  "description": "端末上でPDFを閲覧・編集・保存できます。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#078c7f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

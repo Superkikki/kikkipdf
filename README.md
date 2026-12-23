@@ -6,6 +6,24 @@ Tauri 2 / React / TypeScript / Vite / Rust で作った、ローカル処理のP
 
 Windows配布物は [0.35.3インストーラー](artifacts/windows/Kikki.PDF_0.35.3_x64-setup.exe) と [圧縮ZIP](artifacts/windows/Kikki.PDF_0.35.3_x64-setup.zip) です。[チェックサム](artifacts/windows/SHA256SUMS-0.35.3.txt)も同梱します。[GitHub Releases](https://github.com/Superkikki/kikkipdf/releases/tag/v0.35.3)からもダウンロードできます。
 
+## iPhone向けPWA版
+
+PWAはWindows版と別にビルドできます。リポジトリへのpushだけではWebサイトを公開しません。
+
+```sh
+npm ci
+npm run build:pwa
+npm run preview:pwa
+```
+
+- Node.js 24で確認しています。通常のビルド先は `dist/`、PWAは `dist-pwa/` です。プレビューは同じPCの `http://127.0.0.1:4174/` から確認できます。
+- iPhoneで使うには `dist-pwa/` の内容を端末からアクセスできるHTTPSサーバーで配信します。公開範囲はサーバー側で設定してください。既定はサイト直下です。サブディレクトリで配信する場合は環境変数 `PWA_BASE` を `/kikkipdf/` のように指定してビルドしてください。JavaScriptと `.mjs` はJavaScriptのMIMEタイプで配信します。
+- Safariの共有メニューから「ホーム画面に追加」を選び、追加したアイコンから起動します。初回は通信可能な状態で「オフラインで利用できます」と表示されるまで待ちます。端末の空き容量やサイトデータ削除によっては再取得が必要です。
+- 「選択」ツールでページ上をスワイプしてスクロール、2本指で拡大・縮小します。手書きには「ペン」を使います。サイドバーとプロパティは上部のボタンで開閉できます。
+- アプリのオフラインキャッシュ（約29 MB）は日本語フォント・OCRデータを含みます。PDFは端末内で処理します。復旧用の未保存データはブラウザー内に残る場合があります。保存はダウンロード方式です。ファイルが保存されたことを確認してください。
+- 暗号化PDFの読み込み・パスワード設定、Microsoft Officeを使うPDF変換はデスクトップ版限定です。大きなPDFやOCRは端末のメモリーにより制約を受けます。
+- 既定のPWAビルド後、`npx playwright install chromium webkit` と `npm run test:pwa` で確認できます。iPhoneサイズのWebKitとChromiumでサーバー停止後の再起動、PDFの読み込み・回転・保存をテストしています。iPhone実機のホーム画面起動や保存先の操作は未検証です。
+
 ## 開発中の操作検索とページ移動
 
 上部の「操作を検索」または Ctrl+K で開き、↑↓で選択、Enterで実行、Escで閉じます。配布中の0.35.3には未収録です。

@@ -1,3 +1,4 @@
+import { ASSETS } from "../config";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { extractImagePdf } from "../export/client";
 import {
@@ -27,8 +28,8 @@ export async function extractImageAsset(
   if (signal?.aborted) throw new DOMException("キャンセル", "AbortError");
   const loading = getDocument({
     data: bytes,
-    wasmUrl: "/assets/pdfjs/wasm/",
-    standardFontDataUrl: "/assets/pdfjs/standard_fonts/",
+    wasmUrl: ASSETS + "pdfjs/wasm/",
+    standardFontDataUrl: ASSETS + "pdfjs/standard_fonts/",
   });
   let canvas: HTMLCanvasElement | undefined;
   const abort = () => {

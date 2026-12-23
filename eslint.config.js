@@ -7,6 +7,7 @@ export default ts.config(
     ignores: [
       ".tools",
       "dist",
+      "dist-pwa",
       "node_modules",
       "src-tauri/target",
       "public/assets",

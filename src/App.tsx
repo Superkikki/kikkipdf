@@ -25,7 +25,8 @@ import { Viewer } from "./viewer/Viewer";
 import { useDocumentSearch } from "./viewer/useDocumentSearch";
 import { PageLabelNavigation } from "./pages/PageLabelNavigation";
 import { Dialog } from "./components/Dialog";
-import { APP_NAME, APP_VERSION } from "./config";
+import { PwaStatus } from "./components/PwaStatus";
+import { APP_NAME, APP_VERSION, PWA } from "./config";
 import { isTauri } from "./platform/files";
 
 const ProcessingPanel = lazy(() => import("./optimization/ProcessingPanel").then(m => ({ default: m.ProcessingPanel })));
@@ -37,19 +38,24 @@ const FormPanel = lazy(() => import("./forms/FormPanel").then(m => ({ default: m
 const LinkPanel = lazy(() => import("./links/LinkPanel").then(m => ({ default: m.LinkPanel })));
 const Signature = lazy(() => import("./components/Signature").then(m => ({ default: m.Signature })));
 
+function compactPwa() {
+  return PWA && window.matchMedia("(max-width: 850px)").matches;
+}
+
 export function App() {
   const w = useWorkspace();
   const doc = w.document;
   const search = useDocumentSearch(doc, w.jump);
   const index = Math.max(0, doc?.pages.findIndex((p) => p.id === w.active) ?? 0);
-  const [showSidebar, setShowSidebar] = useState(true);
+  const [showSidebar, setShowSidebar] = useState(() => !compactPwa());
   const [showProperties, setShowProperties] = useState(false);
   useEffect(() => {
-    if (w.selected) setShowProperties(true);
+    if (w.selected && !compactPwa()) setShowProperties(true);
   }, [w.selected]);
   const [renderedScale, setRenderedScale] = useState(1);
   const [panelRequest, setPanelRequest] = useState<PanelRequest>({ tab: "pages", serial: 0 });
   const openPanel = useCallback((tab: Panel) => {
+    if (compactPwa()) setShowProperties(false);
     setShowSidebar(true);
     setPanelRequest(previous => ({ tab, serial: previous.serial + 1 }));
   }, []);
@@ -142,7 +148,10 @@ export function App() {
                 aria-controls="document-sidebar"
                 className={showSidebar ? "active" : ""}
                 title={showSidebar ? "サイドバーを閉じる" : "サイドバーを表示"}
-                onClick={() => setShowSidebar(!showSidebar)}
+                onClick={() => {
+                  if (compactPwa()) setShowProperties(false);
+                  setShowSidebar(!showSidebar);
+                }}
               >
                 <PanelLeft size={16} />
                 <span>サイドバー</span>
@@ -153,7 +162,10 @@ export function App() {
                 aria-controls="document-properties"
                 className={showProperties ? "active" : ""}
                 title={showProperties ? "プロパティを閉じる" : "プロパティを表示"}
-                onClick={() => setShowProperties(!showProperties)}
+                onClick={() => {
+                  if (compactPwa()) setShowSidebar(false);
+                  setShowProperties(!showProperties);
+                }}
               >
                 <SlidersHorizontal size={16} />
                 <span>プロパティ</span>
@@ -218,7 +230,7 @@ export function App() {
             <p className="welcome-lead">
               読む、整える、書き加える。
               <br />
-              あなたのデスクトップで、すべてを完結。
+              {PWA ? "スマホでも、オフラインでも。" : "あなたのデスクトップで、すべてを完結。"}
             </p>
             <div className="welcome-actions">
               <button
@@ -234,14 +246,14 @@ export function App() {
                 新規作成
               </button>
             </div>
-            <button className="drop-zone" aria-label="PDFファイルを選択" onClick={() => w.action("open")}>
+            {!PWA && <button className="drop-zone" aria-label="PDFファイルを選択" onClick={() => w.action("open")}>
               <div className="drop-icon">
                 <FileText size={32} />
               </div>
               <strong>PDFをドロップ、またはクリックして選択</strong>
               <span>複数ファイルはドロップでまとめて開けます</span>
               <kbd>Ctrl + O</kbd>
-            </button>
+            </button>}
             <div className="welcome-bottom">
               <div>
                 <ShieldCheck size={20} />
@@ -253,7 +265,7 @@ export function App() {
               </button>
             </div>
           </div>
-          <aside className="welcome-recent">
+          {PWA ? <PwaStatus /> : <aside className="welcome-recent">
             <div className="recent-heading">
               <Clock3 size={19} />
               <h2>最近使ったファイル</h2>
@@ -289,7 +301,7 @@ export function App() {
                 {APP_NAME} · v{APP_VERSION}
               </span>
             </div>
-          </aside>
+          </aside>}
         </main>
       )}
       <footer className="statusbar">

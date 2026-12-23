@@ -125,7 +125,7 @@ export function useDocumentIO(options: DocumentIOOptions) {
         documentStore.saved(snapshot.token, result.name, result.path);
         if (!documentStore.history?.dirty) await clearRecovery();
         setRecent(await recentPaths());
-        setStatus("保存しました");
+        setStatus(isTauri() ? "保存しました" : "PDFのダウンロードを開始しました");
         saved = true;
       }
     });

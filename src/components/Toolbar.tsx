@@ -43,7 +43,7 @@ import {
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
-import { APP_NAME } from "../config";
+import { APP_NAME, PWA } from "../config";
 import type { Tool } from "../viewer/PageView";
 export type Action =
   | "accessibility"
@@ -478,7 +478,7 @@ export function Toolbar({
                   { id: "links", label: "リンク管理", icon: Link2 },
                   { id: "decorate", label: "ページ装飾", icon: Stamp },
                   { id: "metadata", label: "文書情報", icon: FileText },
-                  { id: "encrypt", label: "パスワード", icon: Lock },
+                  ...PWA ? [] : [{ id: "encrypt", label: "パスワード", icon: Lock }],
                 ].map((t) => (
                   <button
                     className="tool"

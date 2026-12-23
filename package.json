@@ -15,7 +15,10 @@
     "test:e2e": "playwright test",
     "assets": "node scripts/assets.mjs",
     "check": "npm run lint && npm test && npm run build",
-    "notices": "node scripts/notices.mjs"
+    "notices": "node scripts/notices.mjs",
+    "build:pwa": "npm run assets && tsc -b && node scripts/build-pwa.mjs",
+    "preview:pwa": "vite preview --host 127.0.0.1 --port 4174 --strictPort --outDir dist-pwa",
+    "test:pwa": "playwright test --config tests/pwa.config.ts"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

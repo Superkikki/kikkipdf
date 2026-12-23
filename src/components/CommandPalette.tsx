@@ -1,3 +1,4 @@
+import { PWA } from "../config";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import type { BookmarkDestination, BookmarkModel, DocumentModel } from "../state/model";
@@ -72,7 +73,7 @@ function commands({ navigation, action, chooseTool, canUndo, canRedo, toggleThem
     add("forms", "フォーム入力");
     add("links", "リンク管理");
     add("decorate", "ページ装飾");
-    add("encrypt", "パスワード");
+    if (!PWA) add("encrypt", "パスワード");
     add("redact", "墨消しを適用");
     for (const [id, label, group, keywords] of tools) {
       items.push({ label, group, aliases: keywords, run: () => chooseTool(id, group) });

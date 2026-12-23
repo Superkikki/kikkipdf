@@ -2281,3 +2281,65 @@ progress {
   color: var(--accent);
 }
 .palette-find kbd { margin-left: auto; }
+
+.pwa .app {
+  height: 100dvh;
+  min-height: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.pwa-status {
+  max-width: 390px;
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.pwa-status h2, .pwa-status [role="status"] {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.pwa-status [role="status"] { color: var(--accent); font-weight: 600; }
+.pwa-status h2 { margin: 22px 0 6px; }
+.pwa-status p { margin: 8px 0 0; line-height: 1.8; color: var(--muted); }
+.pwa-status button { background: var(--tint); margin-top: 10px; }
+.pwa .page-content.tool-select, .pwa .mini .page-content { touch-action: pan-x pan-y; }
+.pwa .object-layer g[data-object-id] { touch-action: none; }
+@media (max-width: 850px) {
+  .pwa .workspace { position: relative; }
+  .pwa .workspace > :is(.sidebar, .properties) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 15;
+    width: min(80vw, 310px);
+    box-shadow: 0 3px 16px #1028302b;
+  }
+  .pwa .properties { right: 0; }
+  .pwa .sidebar { left: 0; }
+  .pwa .welcome { gap: 20px; }
+  .pwa .welcome-bottom button { font-size: 13px; }
+  .pwa .welcome-bottom > div { display: none; }
+  .pwa .welcome-actions { margin-bottom: 4px; }
+  .pwa .panel-close, .pwa .document-panel-controls button { min-width: 36px; min-height: 36px; }
+  .pwa .viewer-scroll { padding: 12px 8px 0; }
+  .pwa .document-tab { padding: 2px 8px; flex-wrap: nowrap; }
+  .pwa .document-panel-controls { flex-basis: auto; }
+  .pwa .document-name { min-width: 0; }
+  .pwa .toolbar-hint { display: none; }
+  .pwa .toolbar { height: 60px; min-height: 60px; padding: 0 8px; }
+  .pwa .toolbar-tools { gap: 6px; }
+  .pwa .page-navigation input { width: 42px; }
+  .pwa .page-navigation, .pwa .zoom-controls { gap: 3px; }
+  .pwa .zoom-controls select { max-width: 32vw; }
+  .pwa .statusbar { gap: 4px; padding: 4px 6px; }
+  .pwa .tool-group { padding-right: 6px; }
+  .pwa .palette-field input, .pwa .search-input input { font-size: 16px; }
+}
+@media (max-height: 480px) {
+  .pwa .status-message, .pwa .toolbar-hint { display: none; }
+  .pwa .toolbar { padding-block: 0; }
+  .pwa .welcome { padding-block: 12px; }
+}

@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { ASSETS } from "../config";
 import { PDFDocument, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { embedTextFont, fontKey, assertGlyphs } from "./fonts";
@@ -19,7 +20,7 @@ self.onmessage = async (
   const { id, style } = e.data;
   try {
     if (e.data.font) assets.set(e.data.font.id, e.data.font);
-    if (style.font === "japanese") japanese ??= fetch("/assets/NotoSansJP-Regular.otf").then(async response => {
+    if (style.font === "japanese") japanese ??= fetch(ASSETS + "NotoSansJP-Regular.otf").then(async response => {
       if (!response.ok) throw Error("ローカル日本語フォントを読み込めません。");
       return new Uint8Array(await response.arrayBuffer());
     });

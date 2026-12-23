@@ -1,3 +1,4 @@
+import { ASSETS } from "../config";
 import { readBookmarks } from "../pages/bookmarks";
 import {
   getDocument,
@@ -53,10 +54,10 @@ export function acquirePagePdf(source: Source, page: PageModel, assets: Record<s
     ).then(async (bytes) => ({
       pdf: await getDocument({
         data: bytes,
-        cMapUrl: "/assets/pdfjs/cmaps/",
+        cMapUrl: ASSETS + "pdfjs/cmaps/",
         cMapPacked: true,
-        standardFontDataUrl: "/assets/pdfjs/standard_fonts/",
-        wasmUrl: "/assets/pdfjs/wasm/",
+        standardFontDataUrl: ASSETS + "pdfjs/standard_fonts/",
+        wasmUrl: ASSETS + "pdfjs/wasm/",
       }).promise,
       index: 0,
     }));
@@ -87,10 +88,10 @@ export function sourcePdf(source: Source): Promise<PDFDocumentProxy> {
   if (!p) {
     p = getDocument({
       data: source.bytes.slice(),
-      cMapUrl: "/assets/pdfjs/cmaps/",
+      cMapUrl: ASSETS + "pdfjs/cmaps/",
       cMapPacked: true,
-      standardFontDataUrl: "/assets/pdfjs/standard_fonts/",
-      wasmUrl: "/assets/pdfjs/wasm/",
+      standardFontDataUrl: ASSETS + "pdfjs/standard_fonts/",
+      wasmUrl: ASSETS + "pdfjs/wasm/",
     }).promise;
     cache.set(source.id, p);
   }

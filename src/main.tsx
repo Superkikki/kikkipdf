@@ -1,3 +1,4 @@
+import { PWA } from "./config";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./App";
@@ -8,10 +9,9 @@ import { StartupExperience } from "./startup/StartupExperience";
 document.addEventListener("wheel", event => {
   if (event.ctrlKey) event.preventDefault();
 }, { passive: false });
+if (PWA) document.documentElement.classList.add("pwa");
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <StartupExperience>
-      <App />
-    </StartupExperience>
+    {PWA ? <App /> : <StartupExperience><App /></StartupExperience>}
   </React.StrictMode>,
 );

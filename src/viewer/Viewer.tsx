@@ -4,7 +4,8 @@ import type { DocumentModel } from "../state/model";
 import { pageSize } from "../state/model";
 import { PageView, type Tool } from "./PageView";
 import { TextSelectionTools } from "../annotations/TextSelectionTools";
-import { pageScale, wheelZoom, type ZoomMode } from "./zoom";
+import { PWA } from "../config";
+import { MAX_ZOOM, MIN_ZOOM, pageScale, wheelZoom, type ZoomMode } from "./zoom";
 import { useViewerPosition } from "./useViewerPosition";
 import { bookmarkViewport, resolveBookmarkView, type BookmarkNavigation } from "./bookmarkNavigation";
 import type { DocumentSearch } from "./useDocumentSearch";
@@ -149,6 +150,9 @@ export function Viewer({
       e.preventDefault();
       zoomState.current.anchorZoom(e.clientX, e.clientY);
       pending = wheelZoom(pending ?? zoomState.current.scale, e.deltaY, e.deltaMode);
+      schedule();
+    }
+    function schedule() {
       if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -156,9 +160,31 @@ export function Viewer({
         pending = undefined;
       });
     }
+    let pinch: { distance: number; scale: number } | undefined;
+    function touch(e: TouchEvent) {
+      if (e.touches.length !== 2) {
+        pinch = undefined;
+        return;
+      }
+      if (!(e.target instanceof Element && e.target.closest(".tool-select"))) return;
+      if (e.cancelable) e.preventDefault();
+      const [a, b] = e.touches;
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (!distance) return;
+      if (!pinch || e.type === "touchstart") {
+        pinch = { distance, scale: zoomState.current.scale };
+        return;
+      }
+      zoomState.current.anchorZoom((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      pending = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinch.scale * distance / pinch.distance));
+      schedule();
+    }
+    const gestures = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
+    if (PWA) for (const type of gestures) el.addEventListener(type, touch, { passive: false });
     el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       el.removeEventListener("wheel", wheel);
+      if (PWA) for (const type of gestures) el.removeEventListener(type, touch);
       cancelAnimationFrame(frame);
     };
   }, []);

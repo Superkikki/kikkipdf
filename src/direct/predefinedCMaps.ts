@@ -1,3 +1,4 @@
+import { ASSETS } from "../config";
 import names from "./predefinedCMapNames";
 
 /** Read PDF.js's bundled packed CMap assets. The binary format is documented by
@@ -112,7 +113,7 @@ export function parsePackedCMap(bytes: Uint8Array) {
 const cache = new Map<string, Promise<CharacterMap>>();
 async function load(name: string, active: Set<string>): Promise<CharacterMap> {
   if (!allowed.has(name) || active.has(name) || active.size >= 8) return failure();
-  const response = await fetch(`/assets/pdfjs/cmaps/${name}.bcmap`);
+  const response = await fetch(`${ASSETS}pdfjs/cmaps/${name}.bcmap`);
   if (!response.ok) throw Error("同梱の文字コード対応表を読み込めません。");
   const { map, parent } = parsePackedCMap(new Uint8Array(await response.arrayBuffer()));
   if (parent) {

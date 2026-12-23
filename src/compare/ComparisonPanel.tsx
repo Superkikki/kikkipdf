@@ -1,3 +1,4 @@
+import { ASSETS } from "../config";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDocument, type PDFDocumentLoadingTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { DocumentModel } from "../state/model";
@@ -83,7 +84,7 @@ export function ComparisonPanel({ model }: { model: DocumentModel }) {
       const bytes = await exportDocument({ ...model, flattenForms: true }, undefined, abort.signal);
       checkAbort(abort.signal);
       // Each comparison owns its PDF.js documents; never detach source bytes from the editor.
-      const resources = { cMapUrl: "/assets/pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: "/assets/pdfjs/standard_fonts/", wasmUrl: "/assets/pdfjs/wasm/" };
+      const resources = { cMapUrl: ASSETS + "pdfjs/cmaps/", cMapPacked: true, standardFontDataUrl: ASSETS + "pdfjs/standard_fonts/", wasmUrl: ASSETS + "pdfjs/wasm/" };
       current.tasks.push(getDocument({ data: bytes, ...resources }));
       current.tasks.push(getDocument({ data: file.bytes.slice(), ...resources }));
       const [left, right] = await Promise.all(current.tasks.map(task => task.promise));
