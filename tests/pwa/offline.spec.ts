@@ -34,6 +34,13 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
   const pdf = await PDFDocument.create();
   pdf.addPage([440, 660]).drawText("Local PDF", { x: 36, y: 600 });
   pdf.addPage([440, 660]);
+  const open = page.getByRole("button", { name: "PDFを開く", exact: true });
+  const cancelled = page.waitForEvent("filechooser");
+  await open.tap();
+  const input = (await cancelled).element();
+  expect(await input.evaluate(el => el.isConnected)).toBe(true);
+  await input.dispatchEvent("cancel");
+  await expect(page.locator('body > input[type="file"]')).toHaveCount(0);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "PDFを開く", exact: true }).tap();
   await (await chooser).setFiles({ name: "local.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
@@ -75,12 +82,22 @@ test("install, restart offline, open a local PDF, rotate and download a copy", a
   await zoom.selectOption("width");
   await page.getByRole("button", { name: "ページ管理", exact: true }).tap();
   await page.getByRole("button", { name: "回転", exact: true }).tap();
+  const reopen = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "開く", exact: true }).tap();
+  await (await reopen).setFiles({ name: "next.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await page.getByRole("dialog").getByRole("button", { name: "キャンセル" }).tap();
+  await expect(page.locator(".document-name")).toContainText("local.pdf");
   const saving = page.waitForEvent("download", { timeout: 20000 });
   await page.getByRole("button", { name: "保存", exact: true }).tap();
   const result = await saving;
   const output = await PDFDocument.load(await readFile(await result.path()));
   expect(output.getPage(0).getRotation().angle).toBe(90);
   expect(output.getPageCount()).toBe(2);
+  const again = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "開く", exact: true }).tap();
+  await (await again).setFiles({ name: "local.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await expect.poll(async () => first.evaluate(el => el.clientHeight > el.clientWidth)).toBe(true);
+  await expect(first).toHaveAttribute("data-rendered", "true");
   const cached = await page.evaluate(async () => {
     const keys = await caches.keys();
     const cache = await caches.open(keys.find(key => key.startsWith("kikki-pdf:"))!);

@@ -1,8 +1,9 @@
+import { PWA } from "../config";
 import { documentStore } from "../state/store";
 import type { DocumentModel } from "../state/model";
 import { mergeDocuments } from "../commands/document";
 import { clearRecovery } from "../state/recovery";
-import { isTauri, pickFiles, recentPaths, saveBytes, type LocalFile } from "../platform/files";
+import { PDF_ACCEPT, chooseBrowserFiles, readBrowserFile, isTauri, pickFiles, recentPaths, saveBytes, type LocalFile } from "../platform/files";
 import { transformPdf } from "../platform/pdfSecurity";
 import { importPdf, releasePdfs } from "../viewer/pdf";
 import { exportDocument, importProject } from "../export/client";
@@ -69,24 +70,42 @@ export function useDocumentIO(options: DocumentIOOptions) {
   }
   async function openFiles(files?: LocalFile[], merge = false) {
     if (!flushInlineText()) return;
+    // Open the system picker synchronously within the tap, before any await.
+    if (PWA && !files && !merge) {
+      try {
+        const [file] = await chooseBrowserFiles(PDF_ACCEPT);
+        if (!file || !(await mayDiscard())) return;
+        await work("PDFを読み込み中", async signal => {
+          const picked = await readBrowserFile(file);
+          signal.throwIfAborted();
+          await loadFiles([picked], false, signal);
+        });
+      } catch (error) {
+        report(error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
     if (!merge && !(await mayDiscard())) return;
     const picked = files ?? (await pickFiles("pdf", merge));
     if (!picked.length) return;
-    await work("PDFを読み込み中", async () => {
-      for (let i = 0; i < picked.length; i++) {
-        const model = await decode(picked[i]);
-        if (merge || i > 0) documentStore.execute(mergeDocuments(model));
-        else {
-          await clearRecovery();
-          await releasePdfs();
-          documentStore.load(model, /\.kpdf$/i.test(picked[i].name));
-          setActive(model.pages[0].id);
-          setSelected(null);
-        }
+    await work("PDFを読み込み中", signal => loadFiles(picked, merge, signal));
+  }
+  async function loadFiles(picked: LocalFile[], merge: boolean, signal: AbortSignal) {
+    for (let i = 0; i < picked.length; i++) {
+      const model = await decode(picked[i]);
+      if (merge || i > 0) documentStore.execute(mergeDocuments(model));
+      else {
+        signal.throwIfAborted();
+        await clearRecovery().catch(() => report("以前の復旧データを削除できませんでした。"));
+        const project = /\.kpdf$/i.test(picked[i].name);
+        await releasePdfs(project ? undefined : model.sources);
+        documentStore.load(model, project);
+        setActive(model.pages[0].id);
+        setSelected(null);
       }
-      setRecent(await recentPaths());
-      setStatus("PDFを開きました");
-    });
+    }
+    setRecent(await recentPaths());
+    setStatus("PDFを開きました");
   }
   async function save(as = false) {
     if (!flushDocumentName()) return false;

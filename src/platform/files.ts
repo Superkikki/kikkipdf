@@ -32,50 +32,66 @@ export async function pickFiles(
       ),
     );
   }
+  const accept = {
+    office: ".docx,.xlsx,.pptx", batchPdf: ".pdf", pdf: PDF_ACCEPT,
+    project: ".kpdf", json: ".json", csv: ".csv", xfdf: ".xfdf",
+    font: ".ttf,.otf", attachment: "", image: ".png,.jpg,.jpeg",
+  }[kind];
+  const selected = await chooseBrowserFiles(accept, multiple);
+  if (kind === "batchPdf" && (selected.length > 50 ||
+      selected.some(f => f.size > 32 * 1024 * 1024) ||
+      selected.reduce((sum, f) => sum + f.size, 0) > 256 * 1024 * 1024)) {
+    throw Error("一括処理は50件、1件32MB、合計256MBまでです。");
+  }
+  return Promise.all(selected.map(async f => {
+    if ((kind === "font" || kind === "office") && f.size > 32 * 1024 * 1024)
+      throw Error("フォントは1件32MBまでです。");
+    if (["xfdf", "csv", "json"].includes(kind) && f.size > 8 * 1024 * 1024)
+      throw Error("読み込みファイルは1件8MBまでです。");
+    return readBrowserFile(f);
+  }));
+}
+
+export const PDF_ACCEPT = "application/pdf,.pdf,.kpdf";
+let cancelPicker: (() => void) | undefined;
+
+// Keep the input attached while the system picker is open. Some mobile
+// browsers omit the cancel event, so retire a stale picker on the next tap.
+export function chooseBrowserFiles(accept: string, multiple = false): Promise<File[]> {
+  cancelPicker?.();
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = multiple;
-    input.accept =
-      kind === "office"
-        ? ".docx,.xlsx,.pptx"
-        : kind === "batchPdf"
-        ? ".pdf"
-        : kind === "pdf"
-        ? ".pdf,.kpdf"
-        : kind === "project"
-          ? ".kpdf"
-          : kind === "json"
-            ? ".json"
-            : kind === "csv"
-            ? ".csv"
-            : kind === "xfdf"
-            ? ".xfdf"
-            : kind === "font"
-              ? ".ttf,.otf"
-              : kind === "attachment"
-                ? ""
-                : ".png,.jpg,.jpeg";
-    input.onchange = () => {
-      if (kind === "batchPdf") {
-        const selected = Array.from(input.files ?? []);
-        if (selected.length > 50 || selected.some(f => f.size > 32 * 1024 * 1024) || selected.reduce((sum, f) => sum + f.size, 0) > 256 * 1024 * 1024) {
-          reject(Error("一括処理は50件、1件32MB、合計256MBまでです。")); return;
-        }
-      }
-      void Promise.all(
-        Array.from(input.files ?? []).map(async (f) => {
-          if ((kind === "font" || kind === "office") && f.size > 32 * 1024 * 1024)
-            throw Error("フォントは1件32MBまでです。");
-          if ((kind === "xfdf" || kind === "csv" || kind === "json") && f.size > 8 * 1024 * 1024)
-            throw Error("読み込みファイルは1件8MBまでです。");
-          return { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) };
-        }),
-      ).then(resolve, reject);
-    };
-    input.oncancel = () => resolve([]);
-    input.click();
+    input.accept = accept;
+    input.hidden = true;
+    document.body.append(input);
+    function cleanup() {
+      input.onchange = input.oncancel = null;
+      input.remove();
+      cancelPicker = undefined;
+    }
+    function finish(files: File[]) {
+      cleanup();
+      resolve(files);
+    }
+    input.onchange = () => finish(Array.from(input.files ?? []));
+    input.oncancel = cancelPicker = () => finish([]);
+    try {
+      input.click();
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
+}
+
+export async function readBrowserFile(file: File): Promise<LocalFile> {
+  try {
+    return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+  } catch {
+    throw Error("ファイルを読み取れません。端末にダウンロードしてからもう一度選択してください。");
+  }
 }
 export async function readPath(
   path: string,

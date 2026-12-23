@@ -97,7 +97,7 @@ export function sourcePdf(source: Source): Promise<PDFDocumentProxy> {
   }
   return p;
 }
-export async function releasePdfs() {
+export async function releasePdfs(keep: DocumentModel["sources"] = {}) {
   for (const entry of previews.values()) {
     entry.controller.abort();
     void entry.ready
@@ -105,9 +105,12 @@ export async function releasePdfs() {
       .catch(() => {});
   }
   previews.clear();
-  for (const p of cache.values())
+  for (const [id, p] of cache) {
+    // The incoming document has already been parsed by importPdf.
+    if (Object.hasOwn(keep, id)) continue;
+    cache.delete(id);
     void p.then((d) => d.loadingTask.destroy()).catch(() => {});
-  cache.clear();
+  }
 }
 export async function importPdf(
   file: LocalFile,
